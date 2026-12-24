@@ -337,7 +337,7 @@
       el.className = 'sq' + ((r + f) % 2 ? ' d' : '')
         + (last && (last.from === s || last.to === s) ? ' last' : '')
         + (s === sel ? ' sel' : '') + (s === checkSq ? ' check' : '')
-        + (t ? ' to' + (t.cap ? ' cap' : '') : rook ? ' to rook' : '')
+        + (t ? (t.cap ? '' : ' to') /* alınabilecek taş işaretlenmez, oyuncu kendisi görsün */ : rook ? ' to rook' : '')
         + (!S.end && human() && !thinking && p * pos.turn > 0 ? ' own' : '');
       el.innerHTML = (p ? pieceSvg(p) : '')
         + (i % 8 === 0 ? `<span class="c r">${8 - r}</span>` : '')

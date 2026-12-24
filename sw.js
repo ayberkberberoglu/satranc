@@ -1,5 +1,5 @@
 // Çevrimdışı açılış: önce ağ, ağ yoksa önbellek.
-const CACHE = 'satranc-v7';
+const CACHE = 'satranc-v8';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'themes.js', 'sound.js', 'online.js', 'config.js', 'mqtt.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'fonts/fonts.css'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
