@@ -10,8 +10,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="fonts/fonts.css?v=5">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="fonts/fonts.css?v=6">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -56,6 +56,7 @@
 <header>
   <h1>Satranç</h1>
   <div class="tools">
+    <button type="button" id="rulesBtn">Kurallar</button>
     <button type="button" id="themeBtn">Temalar</button>
     <button type="button" id="soundBtn" aria-pressed="true">Ses açık</button>
   </div>
@@ -77,6 +78,10 @@
 
   <aside>
     <div id="status" aria-live="polite"></div>
+    <div id="castle" class="actions" hidden>
+      <button type="button" data-side="3">Kısa rok yap</button>
+      <button type="button" data-side="4">Uzun rok yap</button>
+    </div>
     <div id="room" hidden></div>
     <div id="review" hidden>
       <div class="bar" id="progress"><i></i><span></span></div>
@@ -142,17 +147,54 @@
   <div id="themes" role="radiogroup" aria-label="Tema"></div>
 </dialog>
 
+<dialog id="rulesDlg">
+  <div class="dlghead"><h2>Kurallar</h2><button type="button" id="rulesClose">Kapat</button></div>
+  <div class="rules">
+    <h3>Taşlar nasıl gider</h3>
+    <ul>
+      <li><b>Piyon</b> bir kare ileri gider, ilk hamlesinde isterse iki kare. Çapraz alır.</li>
+      <li><b>At</b> L çizer ve taşların üstünden atlar.</li>
+      <li><b>Fil</b> çapraz, <b>kale</b> düz, <b>vezir</b> her iki yönde istediği kadar gider.</li>
+      <li><b>Şah</b> her yöne bir kare gider, tehdit altındaki kareye giremez.</li>
+    </ul>
+    <h3>Rok</h3>
+    <p>Şah iki kare kaleye doğru gider, kale şahın öbür yanına geçer. Şaha dokun, sonra kaleye (ya da şahın varacağı kareye) dokun. Yapılabildiğinde tahtanın altında rok düğmesi de çıkar.</p>
+    <p>Şartları:</p>
+    <ul>
+      <li>Şah ve o kale hiç oynamamış olmalı.</li>
+      <li>Aralarında taş olmamalı.</li>
+      <li>Şah o anda çekilmiş olmamalı.</li>
+      <li>Şahın geçtiği ve vardığı kare tehdit altında olmamalı.</li>
+    </ul>
+    <h3>Geçerken alma</h3>
+    <p>Rakip piyon iki kare çıkıp senin piyonunun yanına gelirse, onu bir kare çıkmış gibi çapraz alabilirsin. Bunu yalnızca hemen sonraki hamlede yapabilirsin.</p>
+    <h3>Piyon terfisi</h3>
+    <p>Son sıraya varan piyon vezir, kale, fil ya da at olur. Seçim sana sorulur.</p>
+    <h3>Şah ve mat</h3>
+    <p>Şahın çekilirse kurtarmak zorundasın: şahı kaçır, araya taş koy ya da çeken taşı al. Kendi şahını açığa çıkaran hamle yapılamaz. Kurtuluş yoksa mattır ve oyun biter.</p>
+    <h3>Beraberlik</h3>
+    <ul>
+      <li><b>Pat:</b> Şah çekilmemiş ama yapacak hamle yok.</li>
+      <li><b>Tekrar:</b> Aynı konum üçüncü kez oluştu.</li>
+      <li><b>50 hamle:</b> İki taraf da 50 hamle boyunca ne piyon oynadı ne taş aldı.</li>
+      <li><b>Yetersiz taş:</b> Kalan taşlarla mat mümkün değil.</li>
+      <li><b>Anlaşma:</b> İki oyuncu beraberliği kabul etti.</li>
+    </ul>
+    <p>İlk dördünde oyun kendiliğinden biter.</p>
+  </div>
+</dialog>
+
 <dialog id="promo">
   <h2>Piyon neye dönüşsün?</h2>
   <div class="promos"></div>
 </dialog>
 
-<script src="config.js?v=5"></script>
-<script src="mqtt.min.js?v=5"></script>
-<script src="themes.js?v=5"></script>
-<script src="sound.js?v=5"></script>
-<script src="online.js?v=5"></script>
-<script src="engine.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="mqtt.min.js?v=6"></script>
+<script src="themes.js?v=6"></script>
+<script src="sound.js?v=6"></script>
+<script src="online.js?v=6"></script>
+<script src="engine.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

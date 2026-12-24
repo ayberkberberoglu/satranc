@@ -54,6 +54,7 @@ main{display:flex;gap:22px;justify-content:center;align-items:flex-start;max-wid
 .sq.to{cursor:pointer}
 .sq.to::after{inset:36%;border-radius:50%;background:rgba(20,120,85,.75);box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .sq.to.cap::after{inset:4%;background:none;box-shadow:inset 0 0 0 4px rgba(20,120,85,.85)}
+.sq.to.rook::after{inset:4%;border-radius:6px;background:none;box-shadow:inset 0 0 0 4px rgba(20,120,85,.85)}
 .sq .c{position:absolute;font-size:11px;font-weight:700;color:var(--dark);line-height:1;pointer-events:none;z-index:1}
 .sq.d .c{color:var(--light)}
 .sq .c.r{left:3px;top:3px}.sq .c.f{right:3px;bottom:2px}
@@ -131,3 +132,10 @@ dialog .actions{justify-content:flex-end;margin-top:20px}
   aside{width:min(662px,100%);margin-top:0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#rulesDlg{width:min(560px,94vw);max-height:86vh;padding:0}
+.rules{padding:0 18px 18px}
+.rules h3{font:700 19px/1.2 Alegreya,Georgia,serif;margin:18px 0 4px}
+.rules h3:first-child{margin-top:4px}
+.rules p{margin:0 0 6px}
+.rules ul{margin:0 0 6px;padding-left:20px}
+.rules li{margin-bottom:3px}

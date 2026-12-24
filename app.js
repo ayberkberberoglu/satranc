@@ -318,10 +318,11 @@
     cells.forEach((el, i) => {
       const s = cellToSq(i), p = pos.b[s], r = s >> 4, f = s & 7;
       const t = targets.find(m => m.to === s);
+      const rook = targets.some(m => (m.flag === 3 || m.flag === 4) && rookSquare(m) === s);
       el.className = 'sq' + ((r + f) % 2 ? ' d' : '')
         + (last && (last.from === s || last.to === s) ? ' last' : '')
         + (s === sel ? ' sel' : '') + (s === checkSq ? ' check' : '')
-        + (t ? ' to' + (t.cap ? ' cap' : '') : '')
+        + (t ? ' to' + (t.cap ? ' cap' : '') : rook ? ' to rook' : '')
         + (!S.end && human() && !thinking && p * pos.turn > 0 ? ' own' : '');
       el.innerHTML = (p ? pieceSvg(p) : '')
         + (i % 8 === 0 ? `<span class="c r">${8 - r}</span>` : '')
@@ -330,6 +331,7 @@
     });
     drawArrows();
     renderPlayers(pos);
+    renderHint();
     const bar = $('#evalbar');
     bar.hidden = !S.end;
     if (S.end) {
@@ -338,6 +340,35 @@
       bar.classList.toggle('flip', S.flip);
       bar.title = fmt(v);
     }
+  }
+
+  // Şah seçiliyken rok yapılamıyorsa nedenini söyle
+  function castleProblem(side) {
+    const w = game.turn > 0, home = w ? 0x74 : 0x04, short = side === 3, dir = short ? 1 : -1;
+    if (!(game.castle & (w ? (short ? 1 : 2) : (short ? 4 : 8)))) return 'şah ya da bu kale daha önce oynadı (veya kale alındı)';
+    for (let k = 1; k <= (short ? 2 : 3); k++) if (game.b[home + k * dir]) return 'arada taş var';
+    if (game.inCheck()) return 'şah çekiliyken yapılamaz';
+    if (game.attacked(home + dir, -game.turn) || game.attacked(home + 2 * dir, -game.turn)) return 'şahın geçeceği ya da varacağı kare tehdit altında';
+    return '';
+  }
+  function hintText() {
+    if (sel >= 0 && Math.abs(game.b[sel]) === 6) {
+      const text = [[3, 'Kısa rok'], [4, 'Uzun rok']].map(([side, name]) => {
+        const why = castleProblem(side);
+        return `${name}: ${why || 'yapabilirsin, kaleye dokun'}.`;
+      }).join(' ');
+      return (game.inCheck() ? 'Şah çekildi! ' : '') + text;
+    }
+    return game.inCheck() ? 'Şah çekildi!' : 'Maç bitince bütün hamleler incelenecek.';
+  }
+  function renderHint() {
+    const box = $('#castle');
+    const mine = !S.end && !thinking && human();
+    box.hidden = !mine || !(castling(3) || castling(4));
+    box.querySelector('[data-side="3"]').hidden = !mine || !castling(3);
+    box.querySelector('[data-side="4"]').hidden = !mine || !castling(4);
+    const p = $('#hint');
+    if (p && !S.end) p.textContent = hintText();
   }
 
   function arrow(u, color) {
@@ -395,7 +426,7 @@
       $('#status').innerHTML = `<h2>${t}</h2><p>${why}</p>`;
     } else {
       const title = S.mode === 'online' ? (!joined() ? 'Arkadaşın bekleniyor' : game.turn === S.color ? 'Sıra sende' : 'Sıra arkadaşında') : thinking ? 'Bilgisayar düşünüyor' : S.mode === 'ai' ? 'Sıra sende' : `Sıra ${game.turn > 0 ? 'beyazda' : 'siyahta'}`;
-      $('#status').innerHTML = `<h2>${title}</h2><p>${game.inCheck() ? 'Şah çekildi!' : 'Maç bitince bütün hamleler incelenecek.'}</p>`;
+      $('#status').innerHTML = `<h2>${title}</h2><p id="hint">${hintText()}</p>`;
     }
     renderRoom();
     $('#review').hidden = !ended;
@@ -516,8 +547,13 @@
   }
 
   // ---------- Girdi ----------
+  // Rok hamlesi: side 3 = kısa (h kalesi), 4 = uzun (a kalesi)
+  const castling = side => legal.find(m => m.flag === side);
+  const rookSquare = m => m.flag === 3 ? m.to + 1 : m.to - 2;
   function tryMove(from, to, animate) {
-    const list = legal.filter(m => m.from === from && m.to === to);
+    let list = legal.filter(m => m.from === from && m.to === to);
+    // Şahı kendi kalesinin üstüne götürmek de roktur
+    if (!list.length) list = legal.filter(m => m.from === from && (m.flag === 3 || m.flag === 4) && rookSquare(m) === to);
     if (!list.length) return false;
     if (list.length === 1) { play(list[0], animate); return true; }
     const d = $('#promo'), box = d.querySelector('.promos');
@@ -528,6 +564,10 @@
   }
 
   const canPlay = () => !S.end && !thinking && human();
+  $('#castle').onclick = e => {
+    const b = e.target.closest('button'), m = b && canPlay() && castling(+b.dataset.side);
+    if (m) play(m);
+  };
   let drag = null;
 
   function press(s) {
@@ -719,6 +759,9 @@
   }
   $('#themes').innerHTML = THEMES.map(t => `<button type="button" role="radio" data-t="${t.id}" style="${styleOf(t)};--tbg:${t.vars.bg};--tink:${t.vars.ink}">${miniBoard()}${t.name}</button>`).join('');
   $('#themes').onclick = e => { const b = e.target.closest('button'); if (b) setTheme(b.dataset.t); };
+  $('#rulesBtn').onclick = () => $('#rulesDlg').showModal();
+  $('#rulesClose').onclick = () => $('#rulesDlg').close();
+  $('#rulesDlg').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };
   $('#themeBtn').onclick = () => $('#themeDlg').showModal();
   $('#themeClose').onclick = () => $('#themeDlg').close();
   $('#themeDlg').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };
