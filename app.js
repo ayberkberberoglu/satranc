@@ -690,6 +690,7 @@
     $('#startBtn').disabled = guest && !readCode(f.code.value);
   }
   $('#new').onclick = openSetup;
+  $('#setupCancel').onclick = () => $('#setup').close();
   $('#setup').onchange = syncSetup;
   $('#setup').oninput = syncSetup;
   $('#setup').onclose = () => {
