@@ -22,7 +22,7 @@
   const human = () => S.mode === 'pvp' || (game.turn === S.color && (S.mode !== 'online' || joined()));
   // Online: karşı taraf odaya girdi mi?
   const joined = () => !!S.online && (S.online.role === 'host' ? !!S.online.peer : S.online.game > 0);
-  const peerHere = () => net.connected && Date.now() - net.lastSeen < 8000;
+  const peerHere = () => net.connected && !net.peerAway && Date.now() - net.lastSeen < 12000;
 
   // ---------- Motor bağlantısı (Worker, olmazsa sayfanın içinde) ----------
   let worker = null, inline = false, lastMsg = null;
@@ -102,7 +102,7 @@
 
   function newGame(opts) {
     cancel();
-    Online.leave();
+    if (S.online) Online.leave(!joined() || peerHere());
     S.online = null;
     Object.assign(S, opts, { moves: [], end: null });
     S.flip = S.mode === 'ai' && S.color === -1;
@@ -125,22 +125,17 @@
   const beat = () => ({
     v: 1, from: S.online.me, role: S.online.role, guest: S.online.role === 'host' ? S.online.peer : S.online.me,
     game: S.online.game, hostColor: S.online.role === 'host' ? S.color : -S.color,
-    moves: S.moves, end: S.end, offer: S.online.offer, rematch: S.online.rematch,
+    moves: S.moves, end: S.end, offer: S.online.offer, rematch: S.online.rematch, away: document.hidden,
   });
 
-  async function connect() {
-    const code = S.online.code;
-    net.connected = false; net.error = ''; net.full = false; net.lastSeen = 0; net.peerOffer = null; net.peerRematch = false;
+  function connect() {
+    Object.assign(net, { connected: false, downSince: Date.now(), error: '', full: false, lastSeen: 0, peerAway: false, peerOffer: null, peerRematch: false });
     render();
-    try {
-      await Online.join(code, {
-        beat,
-        message: onPeer,
-        status: ok => { net.connected = ok; renderPanel(); },
-      });
-    } catch (e) {
-      if (S.online && S.online.code === code) { net.error = 'Bağlanılamadı. İnternetini kontrol et.'; renderPanel(); }
-    }
+    Online.join(S.online.code, {
+      beat,
+      message: onPeer,
+      status: ok => { if (net.connected && !ok) net.downSince = Date.now(); net.connected = ok; renderRoom(); },
+    });
   }
 
   async function hostRoom(color) {
@@ -194,19 +189,21 @@
     load(); save(); render(); Online.send();
   }
 
+  let lastReply = 0;
   function onPeer(msg) {
     const O = S.online;
     if (S.mode !== 'online' || !O || msg.from === O.me || msg.role === O.role || typeof msg.from !== 'string') return;
     let fresh = false;
     if (O.role === 'host') {
-      if (O.peer && msg.from !== O.peer && Date.now() - net.lastSeen < 20000) return;
+      if (O.peer && msg.from !== O.peer && (msg.kept || peerHere())) return;
       if (O.peer !== msg.from) { O.peer = msg.from; fresh = true; save(); }
     } else {
+      if (msg.guest && msg.guest !== O.me && msg.kept) return;
       if (msg.guest && msg.guest !== O.me) { net.full = true; renderPanel(); return; }
       net.full = false;
     }
     const wasHere = peerHere();
-    net.lastSeen = Date.now();
+    if (!msg.kept) { net.lastSeen = Date.now(); net.peerAway = !!msg.away; }
     if (!validMoves(msg.moves) || !Number.isInteger(msg.game)) return;
 
     if (msg.game > O.game) {
@@ -217,7 +214,7 @@
         if (msg.moves.length === n + 1 && game.turn !== S.color) {
           const m = game.find(msg.moves[n]);
           if (m) play(m);
-        } else if (!n) adopt(msg);
+        } else adopt(msg);
       }
       const end = cleanEnd(msg.end);
       if (!S.end && end) {
@@ -228,8 +225,11 @@
     const changed = net.peerOffer !== msg.offer || net.peerRematch !== !!msg.rematch;
     net.peerOffer = msg.offer; net.peerRematch = !!msg.rematch && msg.game === S.online.game;
     if (O.role === 'host' && S.end && O.rematch && net.peerRematch) return rematch();
-    if (fresh) { Online.send(); render(); }
-    else if (changed || !wasHere) render();
+    // Karşı taraf geride kaldıysa kalp atışını beklemeden son durumu yolla
+    const behind = msg.game < S.online.game || (msg.game === S.online.game && (msg.moves.length < S.moves.length || (S.end && !msg.end)));
+    if ((fresh || behind || !wasHere) && Date.now() - lastReply > 400) { lastReply = Date.now(); Online.send(); }
+    if (fresh || changed) render();
+    else if (wasHere !== peerHere()) renderRoom();
   }
 
   const siteUrl = () => window.SATRANC_URL || (location.protocol.startsWith('http') && location.hostname !== 'appassets.androidplatform.net' ? location.origin + location.pathname : '');
@@ -252,7 +252,10 @@
     else if (!O.code) html = '<p>Oda kuruluyor…</p>';
     else {
       const here = peerHere();
-      const state = net.full ? 'Bu odada başka bir oyuncu var.' : !net.connected ? 'Sunucuya bağlanılıyor…' : here ? 'Arkadaşın bağlı' : joined() ? 'Arkadaşının bağlantısı bekleniyor…' : O.role === 'host' ? 'Arkadaşın bekleniyor…' : 'Oda aranıyor…';
+      const state = net.full ? 'Bu odada başka bir oyuncu var. O çıkarsa sen girersin.'
+        : !net.connected && Date.now() - net.downSince > 12000 ? 'İnternete ulaşılamıyor, denemeye devam ediliyor. Hamleler kayıtlı.'
+        : !net.connected && Date.now() - net.downSince > 3000 ? 'Bağlanılıyor…'
+        : here ? 'Arkadaşın bağlı' : joined() ? (net.peerAway ? 'Arkadaşın oyundan çıktı ya da ekranı kapalı. Dönünce kaldığı yerden devam eder.' : 'Arkadaşının bağlantısı bekleniyor. Hamleler kayıtlı.') : O.role === 'host' ? 'Arkadaşın bekleniyor…' : 'Oda aranıyor… Arkadaşının oyunu açık olmalı.';
       html = `<p><span class="led ${here ? 'ok' : ''}"></span>${state}</p>`;
       if (!joined() && O.role === 'host') html += `<div class="codebig">${O.code}</div><div class="row"><button type="button" class="primary" data-room="invite">Davet gönder</button></div><p>${siteUrl() ? 'Arkadaşın davet linkine dokunsun, telefondan ya da bilgisayardan hemen katılır. Uygulaması varsa kodu da yazabilir.' : 'Arkadaşın “Yeni oyun → Arkadaşınla → Koda katıl” ile bu kodu yazsın.'}</p>`;
       else html += `<p>Oda kodu: <b>${O.code}</b></p>`;
@@ -265,7 +268,19 @@
     // Aynı içerik yeniden yazılmaz: düğmeler basılırken yenilenmesin
     if (html !== roomHtml) box.innerHTML = roomHtml = html;
   }
-  setInterval(() => { if (S.mode === 'online') renderRoom(); }, 2000);
+  setInterval(() => { if (S.mode === 'online') renderRoom(); keepAwake(); }, 2000);
+
+  // Online maç sürerken telefon ekranı kendiliğinden kapanmasın (kapanınca bağlantı kopar)
+  let lock = null, awake = false;
+  async function keepAwake() {
+    const want = S.mode === 'online' && joined() && !S.end && !document.hidden;
+    if (window.Android?.keepOn) { if (want !== awake) window.Android.keepOn(awake = want); return; }
+    if (!want) { if (lock) { const l = lock; lock = null; l.release().catch(() => { }); } return; }
+    if (lock || awake || !navigator.wakeLock) return;
+    awake = true;
+    try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (e) { }
+    awake = false;
+  }
 
   // ---------- Analiz hesapları ----------
   const winPct = cp => cp > MATE - 1000 ? 100 : cp < 1000 - MATE ? 0 : 100 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp))));
