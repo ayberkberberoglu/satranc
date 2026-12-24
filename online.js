@@ -5,6 +5,7 @@
     'wss://broker.emqx.io:8084/mqtt',
     'wss://broker.hivemq.com:8884/mqtt',
     'wss://test.mosquitto.org:8081/mqtt',
+    'wss://public:public@public.cloud.shiftr.io', // 443: okul / iş yeri ağlarında da açık olur
   ];
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => ABC[x % ABC.length]).join('');
@@ -14,7 +15,9 @@
 
   function connectTo(url) {
     return new Promise((resolve, reject) => {
-      const c = window.mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 2000, keepalive: 30, clean: true, clientId: 'satranc-' + random(10) });
+      const u = new URL(url), login = u.username ? { username: u.username, password: u.password } : {};
+      u.username = u.password = '';
+      const c = window.mqtt.connect(u.href, { ...login, connectTimeout: 7000, reconnectPeriod: 2000, keepalive: 30, clean: true, clientId: 'satranc-' + random(10) });
       const fail = () => { clearTimeout(t); c.end(true); reject(new Error('bağlanılamadı')); };
       const t = setTimeout(fail, 8000);
       c.once('connect', () => { clearTimeout(t); resolve(c); });
@@ -28,15 +31,15 @@
   }
 
   // Kod: ilk karakter hangi aktarıcıda olduğunu söyler.
+  // Hepsi aynı anda denenir, ilk bağlanan kullanılır.
   async function newCode() {
-    for (let i = 0; i < BROKERS.length; i++) {
-      try {
-        const c = await connectTo(BROKERS[i]);
-        c.end(true);
-        return String(i + 1) + random(5);
-      } catch (e) { /* sıradakini dene */ }
+    const tries = BROKERS.map(async (url, i) => { (await connectTo(url)).end(true); return i; });
+    try {
+      const i = await Promise.any(tries);
+      return String(i + 1) + random(5);
+    } catch (e) {
+      throw new Error('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.');
     }
-    throw new Error('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.');
   }
 
   // handlers: message(msg), status(bağlıMı), beat() -> gönderilecek nesne
